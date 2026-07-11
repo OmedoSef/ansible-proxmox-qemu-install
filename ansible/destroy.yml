@@ -1,0 +1,41 @@
+---
+# Detruit la VM creee par provision.yml et nettoie les fichiers locaux
+# (disque, seed cloud-init, inventaire). L'image cloud Debian en cache
+# est conservee pour eviter un re-telechargement.
+
+- name: Detruire la VM et nettoyer
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  tasks:
+    - name: Verifier si la VM existe
+      ansible.builtin.command: "virsh --connect {{ libvirt_uri }} dominfo {{ vm_name }}"
+      register: vm_exists_check
+      changed_when: false
+      failed_when: false
+
+    - name: Arreter la VM si elle tourne
+      ansible.builtin.command: "virsh --connect {{ libvirt_uri }} destroy {{ vm_name }}"
+      when: vm_exists_check.rc == 0
+      failed_when: false
+      changed_when: true
+
+    - name: Supprimer definitivement la VM et son stockage
+      ansible.builtin.command: "virsh --connect {{ libvirt_uri }} undefine {{ vm_name }} --remove-all-storage"
+      when: vm_exists_check.rc == 0
+      changed_when: true
+
+    - name: Supprimer les fichiers locaux generes
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - "{{ vm_disk }}"
+        - "{{ seed_iso }}"
+        - "{{ seed_dir }}"
+        - "{{ playbook_dir }}/inventory.ini"
+
+    - name: Resume
+      ansible.builtin.debug:
+        msg: "VM '{{ vm_name }}' supprimee. Image cloud Debian conservee dans {{ build_dir }}."

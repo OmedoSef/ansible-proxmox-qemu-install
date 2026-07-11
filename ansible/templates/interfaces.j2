@@ -1,0 +1,13 @@
+{{ ansible_managed | comment }}
+source /etc/network/interfaces.d/*
+
+auto lo
+iface lo inet loopback
+
+iface {{ pve_uplink_iface }} inet manual
+
+auto {{ pve_bridge_name }}
+iface {{ pve_bridge_name }} inet dhcp
+    bridge-ports {{ pve_uplink_iface }}
+    bridge-stp off
+    bridge-fd 0

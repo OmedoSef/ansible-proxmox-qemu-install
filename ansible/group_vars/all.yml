@@ -1,0 +1,31 @@
+---
+# Toutes ces valeurs restent surchargeables via variable d'environnement
+# (compat avec l'ancien create-vm.sh) ou via -e sur ansible-playbook.
+vm_name: "{{ lookup('env', 'VM_NAME') | default('proxmox-vm', true) }}"
+vm_ram_mb: "{{ lookup('env', 'VM_RAM_MB') | default('4096', true) }}"
+vm_vcpus: "{{ lookup('env', 'VM_VCPUS') | default('4', true) }}"
+vm_disk_gb: "{{ lookup('env', 'VM_DISK_GB') | default('32', true) }}"
+vm_network: "{{ lookup('env', 'VM_NETWORK') | default('default', true) }}"
+cloudinit_user: "{{ lookup('env', 'CLOUDINIT_USER') | default('debian', true) }}"
+libvirt_uri: "{{ lookup('env', 'LIBVIRT_URI') | default('qemu:///system', true) }}"
+
+# Vide = auto-detection (cle SSH la plus probable / derniere Debian stable)
+ssh_pubkey_override: "{{ lookup('env', 'SSH_PUBKEY') | default('', true) }}"
+debian_codename_override: "{{ lookup('env', 'DEBIAN_CODENAME') | default('', true) }}"
+debian_version_override: "{{ lookup('env', 'DEBIAN_VERSION') | default('', true) }}"
+
+# debian_codename / debian_version sont resolus par une set_fact dans
+# provision.yml (a partir des *_override ci-dessus ou de deb.debian.org).
+build_dir: "{{ playbook_dir }}/../build"
+img_name: "debian-{{ debian_version | default('') }}-genericcloud-amd64.qcow2"
+img_url: "https://cloud.debian.org/images/cloud/{{ debian_codename | default('') }}/latest/{{ img_name }}"
+cache_img: "{{ build_dir }}/{{ img_name }}"
+vm_disk: "{{ build_dir }}/{{ vm_name }}.qcow2"
+seed_dir: "{{ build_dir }}/{{ vm_name }}-seed"
+seed_iso: "{{ build_dir }}/{{ vm_name }}-seed.iso"
+
+# Canal de depot Proxmox VE: pve-no-subscription (gratuit, adapte a un lab/test)
+pve_repo_channel: pve-no-subscription
+
+# Interface bridgee creee par Proxmox pour heberger ses propres VMs
+pve_bridge_name: vmbr0
