@@ -17,10 +17,21 @@
         that: ansible_distribution == "Debian"
         fail_msg: "This playbook only supports Debian (detected: {{ ansible_distribution }})"
 
+    - name: Stop cloud-init from rewriting /etc/hosts on every future boot
+      ansible.builtin.copy:
+        dest: /etc/cloud/cloud.cfg.d/99-pve-disable-etc-hosts.cfg
+        content: |
+          # Proxmox VE requires a stable, non-loopback /etc/hosts entry for
+          # its hostname (pve-cluster/pmxcfs refuses to start otherwise).
+          # cloud-init's default hosts template only sets a 127.0.1.1 entry,
+          # which would overwrite our fix on every reboot.
+          manage_etc_hosts: false
+        mode: "0644"
+
     - name: Make sure the hostname resolves locally (/etc/hosts)
       ansible.builtin.lineinfile:
         path: /etc/hosts
-        regexp: '^{{ ansible_default_ipv4.address | regex_escape() }}\s'
+        regexp: '^\S+\s+{{ pve_fqdn | regex_escape() }}\s+{{ inventory_hostname | regex_escape() }}\s*$'
         line: "{{ ansible_default_ipv4.address }} {{ pve_fqdn }} {{ inventory_hostname }}"
         state: present
 
@@ -110,6 +121,50 @@
         reboot_timeout: 600
         connect_timeout: 20
         msg: "Reboot requested by Ansible (Proxmox VE kernel + vmbr0 network)"
+
+    - name: Re-gather facts after reboot (the DHCP lease on vmbr0 may differ)
+      ansible.builtin.setup:
+
+    - name: Refresh /etc/hosts with the post-reboot IP
+      ansible.builtin.lineinfile:
+        path: /etc/hosts
+        regexp: '^\S+\s+{{ pve_fqdn | regex_escape() }}\s+{{ inventory_hostname | regex_escape() }}\s*$'
+        line: "{{ ansible_default_ipv4.address }} {{ pve_fqdn }} {{ inventory_hostname }}"
+        state: present
+      register: pve_hosts_refresh
+
+    - name: Clear systemd's failed/rate-limited state for Proxmox services
+      # pve-cluster auto-starts at boot, before this play reconnects and
+      # fixes /etc/hosts, so it can hit systemd's restart rate limit and
+      # end up "failed" even once the hosts entry is correct again.
+      ansible.builtin.command: "systemctl reset-failed {{ item }}"
+      loop:
+        - pve-cluster
+        - pveproxy
+        - pvedaemon
+      changed_when: false
+      failed_when: false
+
+    - name: Restart Proxmox services to pick up the corrected /etc/hosts
+      ansible.builtin.systemd:
+        name: "{{ item }}"
+        state: restarted
+      loop:
+        - pve-cluster
+        - pveproxy
+        - pvedaemon
+      register: pve_services_restart
+      until: pve_services_restart is succeeded
+      retries: 5
+      delay: 5
+
+    - name: Wait for pve-cluster (pmxcfs) to become active
+      ansible.builtin.systemd:
+        name: pve-cluster
+      register: pve_cluster_status
+      until: pve_cluster_status.status.ActiveState == 'active'
+      retries: 12
+      delay: 5
 
     - name: Verify the Proxmox VE installation
       ansible.builtin.command: pveversion
