@@ -1,9 +1,9 @@
 ---
-# Enchaine la creation de la VM Debian et sa conversion en Proxmox VE
-# en une seule commande: ansible-playbook site.yml
+# Chains creation of the Debian VM and its conversion to Proxmox VE into a
+# single command: ansible-playbook site.yml
 
-- name: Provisionner la VM Debian
+- name: Provision the Debian VM
   ansible.builtin.import_playbook: provision.yml
 
-- name: Convertir la VM en Proxmox VE
+- name: Convert the VM to Proxmox VE
   ansible.builtin.import_playbook: playbook.yml
