@@ -50,6 +50,14 @@
         executable: /bin/bash
       changed_when: false
 
+    - name: Preconfigurer grub-pc (evite le prompt interactif sur le disque d'installation)
+      ansible.builtin.shell: |
+        debconf-set-selections <<< "grub-pc grub-pc/install_devices multiselect /dev/vda"
+        debconf-set-selections <<< "grub-pc grub-pc/install_devices_empty boolean false"
+      args:
+        executable: /bin/bash
+      changed_when: false
+
     - name: apt update + full-upgrade
       ansible.builtin.apt:
         update_cache: true
