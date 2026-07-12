@@ -1,6 +1,11 @@
 #cloud-config
 hostname: {{ vm_name }}
-manage_etc_hosts: true
+# false: Proxmox VE needs a stable, non-loopback /etc/hosts entry for its
+# hostname (pve-cluster/pmxcfs refuses to start otherwise), but this
+# user-data is re-read on every boot (NoCloud seed stays attached as a
+# cdrom) and would otherwise keep overwriting it back to a 127.0.1.1-only
+# entry, breaking Proxmox on every reboot.
+manage_etc_hosts: false
 users:
   - name: {{ cloudinit_user }}
     groups: sudo
