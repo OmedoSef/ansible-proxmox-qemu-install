@@ -69,6 +69,17 @@
         executable: /bin/bash
       changed_when: false
 
+    - name: Generate (or reuse) a root password for the Proxmox web UI
+      ansible.builtin.set_fact:
+        pve_root_password: "{{ lookup('password', pve_root_password_file + ' length=24 chars=ascii_letters,digits') }}"
+
+    - name: Set the root password (needed to log into the web UI)
+      ansible.builtin.user:
+        name: root
+        password: "{{ pve_root_password | password_hash('sha512') }}"
+        update_password: always
+      no_log: true
+
     - name: apt update + full-upgrade
       ansible.builtin.apt:
         update_cache: true
@@ -181,3 +192,5 @@
         msg:
           - "Proxmox VE successfully installed on {{ inventory_hostname }}"
           - "Web interface: https://{{ ansible_default_ipv4.address }}:8006"
+          - "Login: root / {{ pve_root_password }}"
+          - "(also saved on the controller in {{ pve_root_password_file }})"

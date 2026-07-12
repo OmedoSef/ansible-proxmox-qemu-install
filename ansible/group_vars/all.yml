@@ -29,3 +29,8 @@ pve_repo_channel: pve-no-subscription
 
 # Bridge interface created by Proxmox to host its own VMs
 pve_bridge_name: vmbr0
+
+# Local file (on the Ansible controller) where the generated root password
+# for the Proxmox web UI is stored/cached. Kept out of git (build/ is
+# gitignored). Delete this file to force generating a new password.
+pve_root_password_file: "{{ build_dir }}/{{ vm_name }}-root-password.txt"
